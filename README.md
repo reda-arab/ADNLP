@@ -1,7 +1,8 @@
 # Advanced NLP/LLM Course
 
 TPs for Advanced NLP course 
-- TP 1: Data manipulation & Analysis. First use of Tokenizers. 
+- TP 1: Data manipulation & Analysis. First use of Tokenizers.
+- TP 2: Representation of words / Words embeddings
 
 
 ## Resources
