@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ANLP — Récap Lab 1 : Text Data Processing</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --slide-bg: #ffffff;
+      --text: #18212f;
+      --muted: #5a667a;
+      --border: #e4e8f0;
+      --code-bg: #f1f4f9;
+      --code-text: #1e293b;
+
+      --accent-blue: #2563eb;
+      --accent-blue-soft: #eff6ff;
+      --accent-teal: #0d9488;
+      --accent-teal-soft: #f0fdfa;
+      --accent-amber: #d97706;
+      --accent-amber-soft: #fffbeb;
+      --accent-purple: #7c3aed;
+      --accent-purple-soft: #f5f3ff;
+      --accent-rose: #e11d48;
+      --accent-rose-soft: #fff1f2;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .deck {
+      position: relative;
+      width: min(94vw, 1180px);
+      height: min(86vh, 700px);
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      background: var(--slide-bg);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
+      padding: 40px 52px 34px;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      overflow-y: auto;
+    }
+
+    .slide.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    /* Header / Badges */
+    .slide-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      flex-shrink: 0;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+    }
+
+    .badge.blue { background: var(--accent-blue-soft); color: var(--accent-blue); }
+    .badge.teal { background: var(--accent-teal-soft); color: var(--accent-teal); }
+    .badge.amber { background: var(--accent-amber-soft); color: var(--accent-amber); }
+    .badge.purple { background: var(--accent-purple-soft); color: var(--accent-purple); }
+
+    .slide-num {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    h1 {
+      font-size: 40px;
+      line-height: 1.15;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 14px;
+    }
+
+    h2 {
+      font-size: 27px;
+      line-height: 1.2;
+      font-weight: 750;
+      letter-spacing: -0.015em;
+      margin-bottom: 18px;
+      flex-shrink: 0;
+    }
+
+    h3 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+
+    p {
+      font-size: 15.5px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    .subtitle {
+      font-size: 19px;
+      color: var(--muted);
+      margin-bottom: 28px;
+      max-width: 780px;
+    }
+
+    /* Colored keyword highlights */
+    .hl-token {
+      color: var(--accent-blue);
+      background: var(--accent-blue-soft);
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-weight: 750;
+    }
+
+    .hl-type {
+      color: var(--accent-teal);
+      background: var(--accent-teal-soft);
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-weight: 750;
+    }
+
+    .hl-zipf {
+      color: var(--accent-rose);
+      background: var(--accent-rose-soft);
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-weight: 750;
+    }
+
+    .hl-match {
+      background: #fef08a;
+      color: #854d0e;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    /* Formula pill */
+    .formula-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 14px;
+      background: #fff5f7;
+      border: 1px solid #fecdd3;
+      border-radius: 10px;
+      padding: 9px 14px;
+      margin: 10px 0 12px;
+      font-family: "Georgia", "Times New Roman", serif;
+      font-size: 16px;
+      color: #9f1239;
+    }
+
+    .formula-sep {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 12px;
+      color: #be123c;
+      opacity: 0.7;
+    }
+
+    /* Layouts */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      flex: 1;
+      align-content: start;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      flex: 1;
+      align-content: start;
+    }
+
+    .card {
+      background: #fafbfd;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+
+    .card.blue { border-top: 3px solid var(--accent-blue); }
+    .card.teal { border-top: 3px solid var(--accent-teal); }
+    .card.amber { border-top: 3px solid var(--accent-amber); }
+    .card.purple { border-top: 3px solid var(--accent-purple); }
+    .card.rose { border-top: 3px solid var(--accent-rose); }
+
+    ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    li {
+      position: relative;
+      padding-left: 16px;
+      font-size: 14.5px;
+      line-height: 1.45;
+      color: #2c3748;
+    }
+
+    li::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      color: var(--accent-blue);
+      font-weight: 800;
+    }
+
+    .card.teal li::before { color: var(--accent-teal); }
+    .card.amber li::before { color: var(--accent-amber); }
+    .card.purple li::before { color: var(--accent-purple); }
+    .card.rose li::before { color: var(--accent-rose); }
+
+    strong {
+      color: var(--text);
+      font-weight: 650;
+    }
+
+    code {
+      font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid #e2e8f0;
+    }
+
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 13px 16px;
+      font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      overflow-x: auto;
+    }
+
+    pre .cm { color: #94a3b8; }
+    pre .kw { color: #7dd3fc; }
+    pre .st { color: #86efac; }
+
+    /* Callout box */
+    .callout {
+      margin-top: auto;
+      padding: 13px 18px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.45;
+      border: 1px solid var(--border);
+      background: var(--accent-blue-soft);
+      color: #1e3a8a;
+    }
+
+    .callout.purple {
+      background: var(--accent-purple-soft);
+      border-color: #ddd6fe;
+      color: #4c1d95;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    th {
+      text-align: left;
+      background: #f1f5f9;
+      color: var(--text);
+      font-weight: 700;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      color: #2c3748;
+      vertical-align: top;
+      line-height: 1.4;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    /* Stat pills */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .stat {
+      background: #fafbfd;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--accent-blue);
+      line-height: 1.2;
+    }
+
+    .stat-lbl {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Title Slide */
+    .title-slide {
+      justify-content: center;
+    }
+
+    .pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 12px;
+    }
+
+    .pillar {
+      border-radius: 14px;
+      padding: 18px 20px;
+      border: 1px solid var(--border);
+    }
+
+    .pillar.blue { background: var(--accent-blue-soft); border-color: #bfdbfe; }
+    .pillar.teal { background: var(--accent-teal-soft); border-color: #99f6e4; }
+    .pillar.amber { background: var(--accent-amber-soft); border-color: #fde68a; }
+
+    .pillar-num {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 6px;
+    }
+
+    .pillar.blue .pillar-num { color: var(--accent-blue); }
+    .pillar.teal .pillar-num { color: var(--accent-teal); }
+    .pillar.amber .pillar-num { color: var(--accent-amber); }
+
+    .pillar h3 { margin-bottom: 6px; font-size: 17px; }
+    .pillar p { font-size: 13.5px; color: #334155; }
+
+    /* Regex example demo */
+    .demo-text {
+      background: #ffffff;
+      border: 1px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 14px;
+      line-height: 1.55;
+      color: #334155;
+      margin-top: 10px;
+    }
+
+    /* Pipeline horizontal */
+    .pipeline {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .step-box {
+      flex: 1;
+      background: #fafbfd;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      text-align: center;
+      font-size: 13px;
+    }
+
+    .step-box strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 13.5px;
+      color: var(--accent-blue);
+    }
+
+    .arrow {
+      display: flex;
+      align-items: center;
+      color: #94a3b8;
+      font-weight: 700;
+      font-size: 18px;
+    }
+
+    /* Controls bar */
+    .controls {
+      margin-top: 14px;
+      width: min(94vw, 1180px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .progress-wrap {
+      flex: 1;
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: var(--accent-blue);
+      width: 0%;
+      transition: width 0.22s ease;
+    }
+
+    .nav-btns {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .hint {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* Compact list for merged functions slide */
+    .compact-ul {
+      gap: 7px;
+    }
+    .compact-ul li {
+      font-size: 13.5px;
+      line-height: 1.4;
+    }
+
+    /* Print / PDF export */
+    @media print {
+      @page { size: landscape; margin: 0; }
+      body {
+        background: #ffffff;
+        height: auto;
+        overflow: visible;
+        display: block;
+      }
+      .controls { display: none; }
+      .deck {
+        width: 100%;
+        height: auto;
+      }
+      .slide {
+        position: relative;
+        opacity: 1 !important;
+        pointer-events: auto;
+        transform: none !important;
+        page-break-after: always;
+        break-after: page;
+        height: 100vh;
+        width: 100vw;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <main class="deck" id="deck">
+
+    <!-- SLIDE 1 : TITRE -->
+    <section class="slide title-slide active">
+      <div class="slide-top">
+        <span class="badge blue">Advanced NLP — CentraleSupélec</span>
+        <span class="slide-num">1 / 8</span>
+      </div>
+      <h1>Récapitulatif — Lab 1<br />Text Data Processing</h1>
+      <p class="subtitle">
+        Explorer, nettoyer, tokeniser et analyser des corpus textuels (<code>anlp_lab_1_corr.ipynb</code>)
+        en séparant concepts clés, outils et fonctions Python.
+      </p>
+
+      <div class="pillars">
+        <div class="pillar blue">
+          <div class="pillar-num">Partie 1 • Slides 2–4</div>
+          <h3>Grandes idées importantes</h3>
+          <p>Hygiène des données, tokens vs types, loi de Zipf, stop words et regex.</p>
+        </div>
+        <div class="pillar teal">
+          <div class="pillar-num">Partie 2 • Slide 5</div>
+          <h3>Ce qu'on a utilisé</h3>
+          <p>Librairies Data, visualisation, HuggingFace, profiling, NLTK &amp; spaCy.</p>
+        </div>
+        <div class="pillar amber">
+          <div class="pillar-num">Partie 3 • Slides 6–7</div>
+          <h3>Fonctions Python &amp; Pandas</h3>
+          <p>Focus <code>.unique()</code> vs <code>.drop_duplicates()</code> et commandes clés.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2 : GRANDES IDÉES (1/3) -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="badge blue">Partie 1 — Grandes idées importantes</span>
+        <span class="slide-num">2 / 8</span>
+      </div>
+      <h2>1. Bonnes pratiques sur les données textuelles</h2>
+
+      <div class="stats-row">
+        <div class="stat">
+          <div class="stat-val">50 000</div>
+          <div class="stat-lbl">Lignes brutes DBpedia</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val">31 761</div>
+          <div class="stat-lbl">Articles uniques (~36 % doublons)</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val">1 000</div>
+          <div class="stat-lbl">Sous-échantillon (seed 42)</div>
+        </div>
+      </div>
+
+      <div class="card blue">
+        <h3>Avant tout traitement</h3>
+        <ul style="gap: 13px;">
+          <li><strong>Toujours inspecter les données</strong> : taille (<code>shape</code>), colonnes, aperçu, moyenne et écart-type des longueurs.</li>
+          <li><strong>Dédupliquer systématiquement</strong> (sauf raison précise) : sur 50 000 lignes DBpedia, seules 31 761 sont uniques.</li>
+          <li><strong>Se méfier des valeurs aberrantes (outliers)</strong> : vérifier les distributions via histogrammes avant de modéliser.</li>
+          <li><strong>Garantir la reproductibilité</strong> : fixer une graine aléatoire (<code>random_state=42</code>) pour obtenir un sous-échantillon identique.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- SLIDE 3 : GRANDES IDÉES (2/3) -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="badge blue">Partie 1 — Grandes idées importantes</span>
+        <span class="slide-num">3 / 8</span>
+      </div>
+      <h2>2. Tokenisation, Types vs Tokens &amp; Loi de Zipf</h2>
+
+      <div class="grid-2">
+        <div class="card blue">
+          <h3><span class="hl-token">Tokens</span> vs <span class="hl-type">Types</span></h3>
+          <ul>
+            <li><span class="hl-token">Tokens</span> = nombre total d'occurrences de mots dans le corpus (ex. 47 255 dans <code>content</code>).</li>
+            <li><span class="hl-type">Types</span> = nombre de mots <em>uniques</em> / taille du vocabulaire (ex. 13 446 via <code>split()</code>).</li>
+            <li><strong>Impact du tokeniser</strong> : ponctuation et contractions changent la taille du vocabulaire.</li>
+          </ul>
+          <table style="margin-top: 12px; font-size: 13px;">
+            <thead>
+              <tr><th>Tokeniser (DBpedia content)</th><th>Vocabulaire (<span class="hl-type">types</span>)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>split()</code> (espaces)</td><td>13 446</td></tr>
+              <tr><td><code>TreebankWordTokenizer</code></td><td>12 552</td></tr>
+              <tr><td><code>ToktokTokenizer</code></td><td>12 525</td></tr>
+              <tr><td><code>TweetTokenizer</code></td><td>11 952</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card rose">
+          <h3><span class="hl-zipf">Loi de Zipf</span> &amp; Stop words</h3>
+          <p style="font-size: 13.5px; color: #2c3748; margin-bottom: 4px;">
+            La <span class="hl-zipf">loi de Zipf</span> relie la fréquence <em>f(r)</em> d'un mot à son rang <em>r</em> :
+          </p>
+
+          <div class="formula-box">
+            <span><em>f</em>(<em>r</em>) &prop; 1 / <em>r</em><sup>&alpha;</sup></span>
+            <span class="formula-sep">en log-log &rarr;</span>
+            <span>log <em>f</em>(<em>r</em>) &approx; &minus;&alpha; &middot; log(<em>r</em>) + <em>C</em></span>
+          </div>
+
+          <!-- Courbe illustrative de la loi de Zipf en échelle log-log -->
+          <svg viewBox="0 0 380 155" width="100%" style="display:block; background:#fff; border:1px solid #f1f5f9; border-radius:10px; margin-bottom:10px;" role="img" aria-label="Courbe log-log de la loi de Zipf">
+            <!-- Grid lines -->
+            <line x1="48" y1="22" x2="355" y2="22" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="48" y1="55" x2="355" y2="55" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="48" y1="88" x2="355" y2="88" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="125" y1="18" x2="125" y2="122" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="215" y1="18" x2="215" y2="122" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="305" y1="18" x2="305" y2="122" stroke="#f1f5f9" stroke-width="1"/>
+
+            <!-- Axes -->
+            <line x1="48" y1="16" x2="48" y2="124" stroke="#64748b" stroke-width="1.5"/>
+            <line x1="48" y1="124" x2="358" y2="124" stroke="#64748b" stroke-width="1.5"/>
+
+            <!-- Ideal straight line (dashed) -->
+            <line x1="58" y1="24" x2="345" y2="115" stroke="#fda4af" stroke-width="1.4" stroke-dasharray="4 4"/>
+
+            <!-- Empirical Zipf curve -->
+            <path d="M 58 26 C 95 40, 155 58, 225 79 C 280 96, 318 106, 345 117" fill="none" stroke="#e11d48" stroke-width="2.6" stroke-linecap="round"/>
+
+            <!-- Highlight top-left (stop words) -->
+            <circle cx="62" cy="28" r="5" fill="#e11d48"/>
+            <rect x="74" y="14" width="136" height="22" rx="6" fill="#fff1f2" stroke="#fecdd3"/>
+            <text x="82" y="29" font-size="10.5" font-weight="700" fill="#be123c" font-family="-apple-system, sans-serif">Stop words (the, in, of…)</text>
+
+            <!-- Highlight bottom-right (rare words) -->
+            <circle cx="340" cy="115" r="4.5" fill="#64748b"/>
+            <text x="236" y="114" font-size="10" font-weight="600" fill="#475569" font-family="-apple-system, sans-serif">Longue traîne (mots rares)</text>
+
+            <!-- Axis labels -->
+            <text x="200" y="145" text-anchor="middle" font-size="11" font-weight="600" fill="#475569" font-family="-apple-system, sans-serif">log(rang r)</text>
+            <text x="15" y="74" text-anchor="middle" font-size="11" font-weight="600" fill="#475569" font-family="-apple-system, sans-serif" transform="rotate(-90 15 74)">log(fréq.)</text>
+          </svg>
+
+          <p style="font-size: 13px; color: #334155;">
+            <strong>Stop words</strong> : mots très fréquents (<code>the</code>, <code>in</code>, <code>of</code>, <code>I</code>) situés en haut à gauche de la courbe ; peu porteurs de sens thématique.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4 : GRANDES IDÉES (3/3) — REGEX -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="badge blue">Partie 1 — Grandes idées importantes</span>
+        <span class="slide-num">4 / 8</span>
+      </div>
+      <h2>3. Expressions régulières (Regex)</h2>
+
+      <div class="grid-2">
+        <div class="card blue">
+          <h3>Pourquoi utiliser les Regex ?</h3>
+          <ul>
+            <li>Repérer, compter ou extraire des <strong>motifs structurés</strong> dans du texte brut (nombres, dates, pourcentages…).</li>
+            <li>Quantifier la <strong>part de caractères numériques</strong> dans un corpus et comparer entre catégories.</li>
+            <li>Outils utiles : documentation Python <code>re</code> et <code>regex101.com</code> pour tester ses motifs.</li>
+          </ul>
+          <div class="demo-text">
+            <strong>Exemple sur DBpedia :</strong><br />
+            <em>« Victory and Peace is a <span class="hl-match">1918</span> British silent war film (<span class="hl-match">100%</span> archival, <span class="hl-match">42</span> min). »</em>
+            <br /><span style="font-size: 12.5px; color: #64748b;">→ 3 entiers • 1 pourcentage • 1 année détectée</span>
+          </div>
+        </div>
+
+        <div class="card blue">
+          <h3>Exemples utilisés dans le Lab 1</h3>
+          <table style="font-size: 13px; margin-bottom: 12px;">
+            <thead>
+              <tr><th>Motif Regex</th><th>Ce qu'il capture</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>r'[0-9]+'</code></td><td>Suite de chiffres (ex. <code>42</code>, <code>1918</code>)</td></tr>
+              <tr><td><code>r'[0-9]+\.?[0-9]*%'</code></td><td>Pourcentages (ex. <code>12.5%</code>, <code>100%</code>)</td></tr>
+              <tr><td><code>r'1[89][0-9][0-9]|20[0-9][0-9]'</code></td><td>Années de 1800 à 2099</td></tr>
+            </tbody>
+          </table>
+          <pre><span class="kw">import</span> re
+year_prog = re.compile(<span class="st">r'1[89][0-9][0-9]|20[0-9][0-9]'</span>)
+
+<span class="cm"># Méthode du Lab (.split) :</span>
+nb_years = len(year_prog.split(x)) - 1
+
+<span class="cm"># Équivalent direct (re.findall) → extrait les matchs :</span>
+matches  = re.findall(year_prog, x)   <span class="cm"># → ['1918']</span>
+nb_years = len(matches)               <span class="cm"># → 1</span></pre>
+        </div>
+      </div>
+
+      <div class="callout">
+        <strong>Idée clé :</strong> avant tout modèle NLP, explorer les données (doublons, distributions, tokenisation, loi de Zipf et motifs regex) permet de comprendre le corpus.
+      </div>
+    </section>
+
+    <!-- SLIDE 5 : CE QU'ON A UTILISÉ (SANS BONUS) -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="badge teal">Partie 2 — Ce qu'on a utilisé</span>
+        <span class="slide-num">5 / 8</span>
+      </div>
+      <h2>Les bibliothèques &amp; outils</h2>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 24%;">Catégorie</th>
+            <th style="width: 32%;">Bibliothèques / Modules</th>
+            <th>Rôle dans le Lab 1</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Data &amp; Calcul</strong></td>
+            <td><code>pandas</code>, <code>numpy</code></td>
+            <td>Chargement CSV, déduplication, filtrage, agrégations, statistiques et fusion de DataFrames.</td>
+          </tr>
+          <tr>
+            <td><strong>Visualisation &amp; UX</strong></td>
+            <td><code>matplotlib</code>, <code>seaborn</code>, <code>tqdm</code></td>
+            <td>Histogrammes, bar plots, courbes log-log de Zipf, barres de progression.</td>
+          </tr>
+          <tr>
+            <td><strong>Datasets &amp; Profiling</strong></td>
+            <td><code>datasets</code> (HF), <code>ydata_profiling</code></td>
+            <td>Chargement en streaming (Reddit) ; rapport exploratoire automatique (<code>ProfileReport</code> + word clouds).</td>
+          </tr>
+          <tr>
+            <td><strong>NLP &amp; Texte</strong></td>
+            <td><code>re</code>, <code>collections.Counter</code>, <code>nltk</code>, <code>spacy</code></td>
+            <td>Regex numériques, comptage de fréquences, comparaison de tokenisers (3 NLTK + spaCy) et stop words.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SLIDE 6 : FOCUS .unique() vs .drop_duplicates() (SYNTHÉTIQUE) -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="badge purple">Partie 3 — Focus Pandas</span>
+        <span class="slide-num">6 / 8</span>
+      </div>
+      <h2><code>.unique()</code> vs <code>.drop_duplicates()</code></h2>
+
+      <table style="margin-bottom: 14px; font-size: 13.5px;">
+        <thead>
+          <tr>
+            <th style="width: 22%;"></th>
+            <th style="width: 39%;"><code>.unique()</code></th>
+            <th style="width: 39%;"><code>.drop_duplicates()</code> <span style="font-weight:400; color:#64748b;">(avec un s)</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>S'applique sur</strong></td>
+            <td><code>Series</code> (1 colonne uniquement)</td>
+            <td><code>Series</code> ou <code>DataFrame</code> entier</td>
+          </tr>
+          <tr>
+            <td><strong>Retourne</strong></td>
+            <td><code>np.ndarray</code> (valeurs seules)</td>
+            <td><code>Series</code> / <code>DataFrame</code> (garde colonnes &amp; index)</td>
+          </tr>
+          <tr>
+            <td><strong>Spécificité</strong></td>
+            <td>Toujours 1 exemplaire par valeur (rapide pour lister)</td>
+            <td>Paramètre <code>subset</code> + <code>keep='first' | 'last' | False</code> (supprime <em>tous</em> les doublons si <code>False</code>)</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <pre style="font-size: 12.2px; line-height: 1.48;"><span class="cm"># Exemple concret : df = [(0, 'Film', 'A'), (1, 'Plant', 'B'), (2, 'Film', 'C')]</span>
+
+df[<span class="st">'topic'</span>].<span class="kw">unique</span>()
+<span class="cm"># → array(['Film', 'Plant'], dtype=object)           ← valeurs seules, perd les titres &amp; l'index</span>
+
+df.<span class="kw">drop_duplicates</span>(subset=<span class="st">'topic'</span>, keep=<span class="st">'last'</span>)
+<span class="cm"># →   topic title                                     ← garde le DataFrame + choisit la ligne gardée</span>
+<span class="cm">#   1 Plant     B</span>
+<span class="cm">#   2  Film     C</span>
+
+df.<span class="kw">drop_duplicates</span>(subset=<span class="st">'topic'</span>, keep=<span class="kw">False</span>)       <span class="cm"># → garde UNIQUEMENT 'Plant' (retire tous les 'Film')</span></pre>
+
+      <div class="callout purple" style="margin-top: 12px;">
+        <strong>En bref :</strong> valeurs d'une colonne → <code>.unique()</code> • nettoyer un DataFrame / contrôler <code>keep</code> → <code>.drop_duplicates()</code>.
+      </div>
+    </section>
+
+    <!-- SLIDE 7 : FONCTIONS PYTHON CONCISES (FUSION 8+9+10) -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="badge amber">Partie 3 — Fonctions Python</span>
+        <span class="slide-num">7 / 8</span>
+      </div>
+      <h2>Fonctions clés à retenir</h2>
+
+      <div class="grid-3">
+        <div class="card amber">
+          <h3>Pandas</h3>
+          <ul class="compact-ul">
+            <li><code>pd.read_csv()</code>, <code>.shape</code>, <code>.head()</code>, <code>.columns</code></li>
+            <li><code>.drop_duplicates()</code>, <code>.unique()</code>, <code>.nunique()</code></li>
+            <li><code>.sample(n=1000, random_state=42)</code></li>
+            <li><code>.groupby().size()</code> / <code>.mean()</code> / <code>.std()</code></li>
+            <li><code>.value_counts()</code>, <code>.describe()</code></li>
+            <li><code>.apply(lambda x: ...)</code>, <code>.reset_index()</code></li>
+            <li><code>.rename()</code>, <code>pd.concat()</code></li>
+            <li><code>.hist(bins=40)</code>, <code>.plot.bar()</code></li>
+          </ul>
+        </div>
+
+        <div class="card amber">
+          <h3>Python, Regex &amp; Viz</h3>
+          <ul class="compact-ul">
+            <li><code>x.split()</code> : découper sur les espaces</li>
+            <li><code>set(lst)</code> : valeurs uniques d'une liste (pratique pour compter via <code>len(set(lst))</code> → types)</li>
+            <li><code>[w for s in lst for w in s]</code> : aplatir</li>
+            <li><code>Counter(arr)</code> : compter fréquences</li>
+            <li><code>re.compile(r'...')</code>, <code>re.findall()</code>, <code>prog.split()</code></li>
+            <li><code>plt.xscale('log')</code>, <code>plt.yscale('log')</code></li>
+            <li><code>plt.plot()</code>, <code>plt.grid()</code>, <code>plt.show()</code></li>
+          </ul>
+        </div>
+
+        <div class="card amber">
+          <h3>NLP &amp; HuggingFace</h3>
+          <ul class="compact-ul">
+            <li><code>load_dataset(..., streaming=True)</code></li>
+            <li><code>Dataset.from_list(...)</code> → <code>.to_pandas()</code></li>
+            <li><code>ProfileReport(df)</code> (stats + word clouds)</li>
+            <li>NLTK : <code>TreebankWordTokenizer()</code>, <code>ToktokTokenizer()</code>, <code>TweetTokenizer()</code> → <code>.tokenize(x)</code></li>
+            <li><code>nltk.corpus.stopwords.words('english')</code></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8 : SYNTHÈSE -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="badge blue">Synthèse — Antisèche Lab 1</span>
+        <span class="slide-num">8 / 8</span>
+      </div>
+      <h2>À retenir en un coup d'œil</h2>
+
+      <div class="grid-3" style="flex: 0;">
+        <div class="card blue">
+          <h3>Grandes idées</h3>
+          <ul>
+            <li>Inspecter &amp; dédupliquer d'abord.</li>
+            <li>Fixer les seeds (<code>42</code>) pour reproduire.</li>
+            <li><span class="hl-token">Tokens</span> ≠ <span class="hl-type">Types</span> ; le tokeniser change le vocabulaire.</li>
+            <li><span class="hl-zipf">Zipf</span> explique la domination des stop words.</li>
+          </ul>
+        </div>
+        <div class="card teal">
+          <h3>Ce qu'on a utilisé</h3>
+          <ul>
+            <li><strong>Data</strong> : <code>pandas</code>, <code>numpy</code>, <code>datasets</code>, <code>ydata_profiling</code>.</li>
+            <li><strong>Viz</strong> : <code>matplotlib</code>, <code>seaborn</code>, <code>tqdm</code>.</li>
+            <li><strong>NLP</strong> : <code>re</code>, <code>Counter</code>, <code>nltk</code>, <code>spacy</code>.</li>
+          </ul>
+        </div>
+        <div class="card amber">
+          <h3>Fonctions réflexes</h3>
+          <ul>
+            <li><code>.unique()</code> (valeurs) vs <code>.drop_duplicates()</code> (tableau).</li>
+            <li><code>.groupby()</code>, <code>.value_counts()</code>, <code>.apply()</code>, <code>.describe()</code>.</li>
+            <li><code>Counter()</code>, <code>re.compile()</code>, <code>.tokenize()</code>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div style="margin-top: 22px;">
+        <h3>Pipeline type du Lab 1</h3>
+        <div class="pipeline">
+          <div class="step-box"><strong>1. Charger</strong>CSV / HF Streaming</div>
+          <div class="arrow">→</div>
+          <div class="step-box"><strong>2. Nettoyer</strong>Dédupliquer, filtrer, sampler</div>
+          <div class="arrow">→</div>
+          <div class="step-box"><strong>3. Tokeniser</strong><code>split</code>, NLTK, spaCy</div>
+          <div class="arrow">→</div>
+          <div class="step-box"><strong>4. Analyser</strong>Stats, Zipf, Regex, Profiling</div>
+          <div class="arrow">→</div>
+          <div class="step-box"><strong>5. Modéliser</strong>Stop words + BoW</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <nav class="controls" aria-label="Navigation des slides">
+    <span class="hint">← / → pour naviguer • Cmd+P pour exporter en PDF</span>
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progress"></div>
+    </div>
+    <div class="nav-btns">
+      <button id="prevBtn" type="button">← Précédent</button>
+      <button id="nextBtn" type="button">Suivant →</button>
+    </div>
+  </nav>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const progress = document.getElementById('progress');
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, i) => s.classList.toggle('active', i === current));
+      prevBtn.disabled = current === 0;
+      nextBtn.disabled = current === slides.length - 1;
+      progress.style.width = `${((current + 1) / slides.length) * 100}%`;
+    }
+
+    function go(delta) {
+      const next = Math.max(0, Math.min(slides.length - 1, current + delta));
+      if (next !== current) {
+        current = next;
+        render();
+      }
+    }
+
+    prevBtn.addEventListener('click', () => go(-1));
+    nextBtn.addEventListener('click', () => go(1));
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+        e.preventDefault();
+        go(1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        go(-1);
+      } else if (e.key === 'Home') {
+        current = 0;
+        render();
+      } else if (e.key === 'End') {
+        current = slides.length - 1;
+        render();
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
+
