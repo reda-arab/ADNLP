@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ANLP — Récap Lab 2 : Word Embeddings</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --slide-bg: #ffffff;
+      --text: #18212f;
+      --muted: #5a667a;
+      --border: #e4e8f0;
+      --code-bg: #f1f4f9;
+      --code-text: #1e293b;
+
+      --accent-blue: #2563eb;
+      --accent-blue-soft: #eff6ff;
+      --accent-teal: #0d9488;
+      --accent-teal-soft: #f0fdfa;
+      --accent-amber: #d97706;
+      --accent-amber-soft: #fffbeb;
+      --accent-purple: #7c3aed;
+      --accent-purple-soft: #f5f3ff;
+      --accent-rose: #e11d48;
+      --accent-rose-soft: #fff1f2;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .deck {
+      position: relative;
+      width: min(94vw, 1180px);
+      height: min(86vh, 700px);
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      background: var(--slide-bg);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
+      padding: 40px 52px 34px;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      overflow-y: auto;
+    }
+
+    .slide.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    /* Header / Badges */
+    .slide-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      flex-shrink: 0;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+    }
+
+    .badge.blue { background: var(--accent-blue-soft); color: var(--accent-blue); }
+    .badge.teal { background: var(--accent-teal-soft); color: var(--accent-teal); }
+    .badge.amber { background: var(--accent-amber-soft); color: var(--accent-amber); }
+    .badge.purple { background: var(--accent-purple-soft); color: var(--accent-purple); }
+    .badge.rose { background: var(--accent-rose-soft); color: var(--accent-rose); }
+
+    .slide-num {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    h1 {
+      font-size: 40px;
+      line-height: 1.15;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 14px;
+    }
+
+    h2 {
+      font-size: 27px;
+      line-height: 1.2;
+      font-weight: 750;
+      letter-spacing: -0.015em;
+      margin-bottom: 18px;
+      flex-shrink: 0;
+    }
+
+    h3 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+
+    p {
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    .subtitle {
+      font-size: 18.5px;
+      color: var(--muted);
+      margin-bottom: 28px;
+      max-width: 800px;
+    }
+
+    /* Colored keyword highlights */
+    .hl-blue {
+      color: var(--accent-blue);
+      background: var(--accent-blue-soft);
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-weight: 750;
+    }
+    .hl-teal {
+      color: var(--accent-teal);
+      background: var(--accent-teal-soft);
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-weight: 750;
+    }
+    .hl-purple {
+      color: var(--accent-purple);
+      background: var(--accent-purple-soft);
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-weight: 750;
+    }
+    .hl-rose {
+      color: var(--accent-rose);
+      background: var(--accent-rose-soft);
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-weight: 750;
+    }
+    .hl-amber {
+      color: var(--accent-amber);
+      background: var(--accent-amber-soft);
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-weight: 750;
+    }
+
+    /* Formula pills */
+    .formula-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 9px 14px;
+      margin: 10px 0 12px;
+      font-family: "Georgia", "Times New Roman", serif;
+      font-size: 15.5px;
+      color: #1e3a8a;
+    }
+
+    .formula-box.teal {
+      background: #f0fdfa;
+      border-color: #99f6e4;
+      color: #115e59;
+    }
+
+    /* Layouts */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      flex: 1;
+      align-content: start;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      flex: 1;
+      align-content: start;
+    }
+
+    .card {
+      background: #fafbfd;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 17px 20px;
+    }
+
+    .card.blue { border-top: 3px solid var(--accent-blue); }
+    .card.teal { border-top: 3px solid var(--accent-teal); }
+    .card.amber { border-top: 3px solid var(--accent-amber); }
+    .card.purple { border-top: 3px solid var(--accent-purple); }
+    .card.rose { border-top: 3px solid var(--accent-rose); }
+
+    ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    li {
+      position: relative;
+      padding-left: 16px;
+      font-size: 14.2px;
+      line-height: 1.45;
+      color: #2c3748;
+    }
+
+    li::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      color: var(--accent-blue);
+      font-weight: 800;
+    }
+
+    .card.teal li::before { color: var(--accent-teal); }
+    .card.amber li::before { color: var(--accent-amber); }
+    .card.purple li::before { color: var(--accent-purple); }
+    .card.rose li::before { color: var(--accent-rose); }
+
+    .compact-ul { gap: 7px; }
+    .compact-ul li { font-size: 13.3px; line-height: 1.38; }
+
+    strong { color: var(--text); font-weight: 650; }
+
+    code {
+      font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+      font-size: 12.2px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 2px 5px;
+      border-radius: 5px;
+      border: 1px solid #e2e8f0;
+    }
+
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 15px;
+      font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+      font-size: 12.2px;
+      line-height: 1.5;
+      overflow-x: auto;
+    }
+
+    pre .cm { color: #94a3b8; }
+    pre .kw { color: #7dd3fc; }
+    pre .st { color: #86efac; }
+
+    /* Callout box */
+    .callout {
+      margin-top: auto;
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-size: 13.8px;
+      line-height: 1.45;
+      border: 1px solid var(--border);
+      background: var(--accent-blue-soft);
+      color: #1e3a8a;
+    }
+
+    .callout.purple {
+      background: var(--accent-purple-soft);
+      border-color: #ddd6fe;
+      color: #4c1d95;
+    }
+
+    .callout.amber {
+      background: var(--accent-amber-soft);
+      border-color: #fde68a;
+      color: #78350f;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    th {
+      text-align: left;
+      background: #f1f5f9;
+      color: var(--text);
+      font-weight: 700;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      color: #2c3748;
+      vertical-align: top;
+      line-height: 1.4;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    /* Title Slide */
+    .title-slide { justify-content: center; }
+
+    .pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 12px;
+    }
+
+    .pillar {
+      border-radius: 14px;
+      padding: 18px 20px;
+      border: 1px solid var(--border);
+    }
+
+    .pillar.blue { background: var(--accent-blue-soft); border-color: #bfdbfe; }
+    .pillar.teal { background: var(--accent-teal-soft); border-color: #99f6e4; }
+    .pillar.amber { background: var(--accent-amber-soft); border-color: #fde68a; }
+
+    .pillar-num {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 6px;
+    }
+
+    .pillar.blue .pillar-num { color: var(--accent-blue); }
+    .pillar.teal .pillar-num { color: var(--accent-teal); }
+    .pillar.amber .pillar-num { color: var(--accent-amber); }
+
+    .pillar h3 { margin-bottom: 6px; font-size: 17px; }
+    .pillar p { font-size: 13.5px; color: #334155; }
+
+    /* Demo boxes */
+    .demo-box {
+      background: #ffffff;
+      border: 1px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 13px;
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 11.8px;
+      line-height: 1.5;
+      color: #334155;
+      margin-top: 10px;
+    }
+
+    .tag-bad { background: #fee2e2; color: #991b1b; padding: 1px 5px; border-radius: 4px; font-weight: 700; }
+    .tag-ok { background: #d1fae5; color: #065f46; padding: 1px 5px; border-radius: 4px; font-weight: 700; }
+
+    /* Mini horizontal pipeline (for Slide 2) */
+    .mini-pipe {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 12px;
+      flex-wrap: nowrap;
+    }
+
+    .mini-node {
+      flex: 1;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 7px 8px;
+      text-align: center;
+      font-size: 11.8px;
+      line-height: 1.3;
+      color: #1e3a8a;
+    }
+
+    .mini-node strong {
+      display: block;
+      font-size: 12px;
+      color: #1d4ed8;
+    }
+
+    .mini-node.teal {
+      background: #f0fdfa;
+      border-color: #99f6e4;
+      color: #115e59;
+    }
+
+    .mini-node.teal strong { color: #0f766e; }
+
+    .mini-arr {
+      color: #94a3b8;
+      font-weight: 800;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    /* Pipeline horizontal */
+    .pipeline {
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+      margin-top: 14px;
+    }
+
+    .step-box {
+      flex: 1;
+      background: #fafbfd;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 8px;
+      text-align: center;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .step-box strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 12.5px;
+      color: var(--accent-purple);
+    }
+
+    .arrow {
+      display: flex;
+      align-items: center;
+      color: #94a3b8;
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    /* Controls bar */
+    .controls {
+      margin-top: 14px;
+      width: min(94vw, 1180px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .progress-wrap {
+      flex: 1;
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: var(--accent-purple);
+      width: 0%;
+      transition: width 0.22s ease;
+    }
+
+    .nav-btns {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .hint {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* Print / PDF export */
+    @media print {
+      @page { size: landscape; margin: 0; }
+      body {
+        background: #ffffff;
+        height: auto;
+        overflow: visible;
+        display: block;
+      }
+      .controls { display: none; }
+      .deck { width: 100%; height: auto; }
+      .slide {
+        position: relative;
+        opacity: 1 !important;
+        pointer-events: auto;
+        transform: none !important;
+        page-break-after: always;
+        break-after: page;
+        height: 100vh;
+        width: 100vw;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <main class="deck" id="deck">
+
+    <!-- SLIDE 1 : TITRE -->
+    <section class="slide title-slide active">
+      <div class="slide-top">
+        <span class="badge purple">Advanced NLP — CentraleSupélec</span>
+        <span class="slide-num">1 / 9</span>
+      </div>
+      <h1>Récapitulatif — Lab 2<br />Word-level Representation &amp; Embeddings</h1>
+      <p class="subtitle">
+        Nettoyer des corpus, détecter des collocations, passer de <strong>BoW / TF-IDF</strong> à <strong>Word2Vec</strong>,
+        visualiser en 3D et évaluer face au jugement humain (<code>anlp_lab_2_correction.ipynb</code>).
+      </p>
+
+      <div class="pillars">
+        <div class="pillar blue">
+          <div class="pillar-num">Partie 1 • Slides 2–5</div>
+          <h3>Grandes idées importantes</h3>
+          <p>Pre-processing &amp; collocations, BoW vs TF-IDF, Word2Vec, biais de domaine &amp; évaluation humaine.</p>
+        </div>
+        <div class="pillar teal">
+          <div class="pillar-num">Partie 2 • Slide 6</div>
+          <h3>Ce qu'on a utilisé</h3>
+          <p>NLTK, Gensim, Scikit-learn, SciPy, Seaborn &amp; TensorFlow Projector.</p>
+        </div>
+        <div class="pillar amber">
+          <div class="pillar-num">Partie 3 • Slides 7–8</div>
+          <h3>Focus &amp; Fonctions Python</h3>
+          <p><code>Phrases</code> vs <code>Phraser</code>, <code>fit_transform</code> vs <code>transform</code> et commandes clés.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2 : GRANDES IDÉES (1/4) — NETTOYAGE & COLLOCATIONS -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="badge blue">Partie 1 — Grandes idées importantes</span>
+        <span class="slide-num">2 / 9</span>
+      </div>
+      <h2 style="margin-bottom: 12px;">1. Pré-traitement ciblé &amp; <span class="hl-teal">Collocations</span></h2>
+
+      <div class="grid-2" style="flex: 0; gap: 14px;">
+        <div class="card blue" style="padding: 13px 16px;">
+          <h3>Nettoyer avant de représenter</h3>
+          <ul class="compact-ul">
+            <li><strong>Vérifier les <code>NaN</code></strong> en amont (<code>.isna().sum()</code>, <code>.dropna()</code>).</li>
+            <li><strong>Adapter au bruit</strong> : URLs (<code>http</code>), HTML (<code>&lt;/br&gt;</code>), et <em>seulement</em> le symbole <code>#</code>.</li>
+          </ul>
+          <div class="demo-box" style="margin-top: 8px; padding: 7px 10px; font-size: 11.4px;">
+            <strong>Piège HTML :</strong> <code>Treebank</code> &rarr; <span class="tag-bad">['&lt;', 'title', '&gt;']</span> (échoue) • <code>TweetTok</code> &rarr; <span class="tag-ok">['&lt;title&gt;']</span>
+          </div>
+        </div>
+
+        <div class="card teal" style="padding: 13px 16px;">
+          <h3><span class="hl-teal">Collocations</span> (expressions multi-mots)</h3>
+          <ul class="compact-ul">
+            <li>Fusionne les paires inséparables : <span class="tag-ok">wall_street</span>, <span class="tag-ok">new_york</span>, <code>7_a.m.</code></li>
+          </ul>
+          <table style="margin-top: 8px; font-size: 12px;">
+            <thead>
+              <tr><th style="padding: 5px 8px;">Corpus</th><th style="padding: 5px 8px;"><code>threshold</code></th><th style="padding: 5px 8px;">Bigrammes fusionnés</th></tr>
+            </thead>
+            <tbody>
+              <tr><td style="padding: 5px 8px;">Politique (5 000)</td><td style="padding: 5px 8px;"><code>1000</code></td><td style="padding: 5px 8px;">36 phrases</td></tr>
+              <tr><td style="padding: 5px 8px;">Économie (8 000)</td><td style="padding: 5px 8px;"><code>100</code></td><td style="padding: 5px 8px;">1 373 phrases</td></tr>
+              <tr><td style="padding: 5px 8px;">Films (44 512)</td><td style="padding: 5px 8px;"><code>1000</code></td><td style="padding: 5px 8px;">488 phrases</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Schéma de pré-traitement (ordre exact du Lab 2) -->
+      <div style="margin-top: 12px;">
+        <div style="font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 5px;">Schéma de pré-traitement appliqué dans le Lab 2 :</div>
+        <div class="mini-pipe" style="margin-top: 0;">
+          <div class="mini-node"><strong>Texte brut</strong><code>dropna()</code></div>
+          <div class="mini-arr">→</div>
+          <div class="mini-node"><strong>Sentence tok.</strong><code>punkt</code></div>
+          <div class="mini-arr">→</div>
+          <div class="mini-node"><strong>Word tok.</strong><code>Tweet / Treebank</code></div>
+          <div class="mini-arr">→</div>
+          <div class="mini-node"><strong>Nettoyage</strong>URL, HTML, <code>#</code></div>
+          <div class="mini-arr">→</div>
+          <div class="mini-node"><strong>Normalisation</strong><code>.lower()</code></div>
+          <div class="mini-arr">→</div>
+          <div class="mini-node teal"><strong>Collocations</strong><code>Phraser[sent]</code></div>
+        </div>
+      </div>
+
+      <!-- Fonctionnement punkt + Phrases/Phraser + Pourquoi fusionner (3 blocs agrandis) -->
+      <div class="grid-3" style="flex: 1; gap: 12px; margin-top: 12px; align-items: stretch;">
+        <div class="card blue" style="padding: 13px 15px;">
+          <h3 style="font-size: 13.8px; margin-bottom: 7px;">Fonctionnement de <code>punkt</code></h3>
+          <ul class="compact-ul" style="gap: 6px;">
+            <li style="font-size: 12.4px;"><strong>Non supervisé</strong> (pré-entraîné par langue, ex. <code>english.pickle</code>) : repère les frontières de phrases.</li>
+            <li style="font-size: 12.4px;"><strong>Lève les ambiguïtés du <code>.</code></strong> : distingue fin de phrase vs abréviations (<code>Dr.</code>, <code>U.S.</code>, <code>7 a.m.</code>) ou nombres (<code>3.14</code>).</li>
+            <li style="font-size: 12.4px;"><strong>Indices</strong> : statistiques de co-occurrence, longueur des mots et majuscule suivante.</li>
+            <li style="font-size: 12.4px;"><strong>Utilité</strong> : évite de mélanger 2 phrases distinctes dans la fenêtre <code>window</code> de Word2Vec.</li>
+          </ul>
+        </div>
+
+        <div class="card teal" style="padding: 13px 15px;">
+          <h3 style="font-size: 13.8px; margin-bottom: 7px;">Comment <code>Phrases</code> / <code>Phraser</code> regroupe ?</h3>
+          <ul class="compact-ul" style="gap: 6px;">
+            <li style="font-size: 12.4px;"><strong>1. Comptage</strong> : compte chaque mot <em>c(w₁), c(w₂)</em> et chaque paire consécutive <em>c(w₁, w₂)</em>.</li>
+            <li style="font-size: 12.4px;"><strong>2. Score statistique</strong> : vérifie si la paire co-occurre bien plus souvent que par hasard : <code>(c(w₁,w₂)−min)·|V| / (c(w₁)·c(w₂))</code>.</li>
+            <li style="font-size: 12.4px;"><strong>3. Fusion</strong> : si score &gt; <code>threshold</code> (et &ge; <code>min_count</code>), fusionne en <code>w₁_w₂</code>.</li>
+            <li style="font-size: 12.4px;"><strong>4. Optimisation</strong> : <code>Phraser</code> fige les règles (rapide, peu de RAM).</li>
+          </ul>
+        </div>
+
+        <div class="card purple" style="padding: 13px 15px;">
+          <h3 style="font-size: 13.8px; margin-bottom: 7px;">Pourquoi fusionner les collocations ?</h3>
+          <ul class="compact-ul" style="gap: 6px;">
+            <li style="font-size: 12.4px;"><strong>Sens non-compositionnel</strong> : <code>wall_street</code> ≠ <em>mur + rue</em>, <code>hot_dog</code> ≠ <em>chaud + chien</em>.</li>
+            <li style="font-size: 12.4px;"><strong>Embedding dédié</strong> : <code>wall_street</code> obtient son propre vecteur (proche de <code>banks</code>, <code>investors</code>) sans polluer <code>wall</code> ni <code>street</code>.</li>
+            <li style="font-size: 12.4px;"><strong>Meilleur contexte Word2Vec</strong> : la fenêtre <code>window</code> capte les vrais mots financiers autour.</li>
+            <li style="font-size: 12.4px;"><strong>TF-IDF &amp; compromis</strong> : moins de faux positifs, mais agrandit le vocabulaire (un <code>threshold</code> trop bas ajoute du bruit).</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3 : NOUVELLE SLIDE — BAG OF WORDS, LIMITES & SYNONYMES ORTHOGONAUX -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="badge blue">Partie 1 — Grandes idées importantes</span>
+        <span class="slide-num">3 / 9</span>
+      </div>
+      <h2 style="margin-bottom: 12px;">2. <span class="hl-amber">Bag of Words (BoW)</span>, motivation de <span class="hl-blue">TF-IDF</span> &amp; limites</h2>
+
+      <div class="grid-2" style="gap: 15px; align-items: stretch;">
+        <div class="card amber" style="padding: 14px 17px; display: flex; flex-direction: column;">
+          <h3>Exemple simple : <span class="hl-amber">BoW</span> vs <span class="hl-blue">TF-IDF</span></h3>
+          <p style="font-size: 12.8px; color: #2c3748; margin-bottom: 8px;">
+            Corpus de 2 docs (<em>N = 2</em>) — vocabulaire : <code>[the, cat, spy, film]</code><br />
+            • <strong>d₁</strong> = <em>"the cat"</em> &nbsp;&nbsp;• <strong>d₂</strong> = <em>"the spy film"</em>
+          </p>
+
+          <table style="font-size: 12.4px; margin-bottom: 10px;">
+            <thead>
+              <tr><th>Doc</th><th><span class="hl-amber">BoW</span> (comptage)</th><th><span class="hl-blue">TF-IDF</span> <code>TF×log(N/DF)</code></th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>d₁</strong></td>
+                <td><code>[1, 1, 0, 0]</code></td>
+                <td><code>[<strong>0</strong>, 0.69, 0, 0]</code></td>
+              </tr>
+              <tr>
+                <td><strong>d₂</strong></td>
+                <td><code>[1, 0, 1, 1]</code></td>
+                <td><code>[<strong>0</strong>, 0, 0.69, 0.69]</code></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <ul class="compact-ul" style="gap: 7px;">
+            <li style="font-size: 12.8px;"><strong>Principe BoW</strong> : compte simplement les occurrences de chaque mot du vocabulaire dans le document.</li>
+            <li style="font-size: 12.8px;"><strong>Motivation de TF-IDF</strong> : BoW surpondère les mots fréquents peu informatifs (<em>the, is, film…</em>). L'<strong>IDF</strong> annule <code>"the"</code> (<code>log(2/2) = 0</code>) pour faire ressortir les mots <strong>discriminants</strong> (<code>cat</code>, <code>spy</code>, <code>film</code>).</li>
+          </ul>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 11px;">
+          <div class="card blue" style="padding: 12px 16px;">
+            <h3 style="font-size: 14.5px; margin-bottom: 6px;">Limites communes (BoW &amp; TF-IDF)</h3>
+            <ul class="compact-ul" style="gap: 5px;">
+              <li style="font-size: 12.5px;"><strong>Ordre ignoré</strong> : <em>« chien mord homme »</em> = <em>« homme mord chien »</em> (perte de syntaxe &amp; négations).</li>
+              <li style="font-size: 12.5px;"><strong>Vecteurs immenses &amp; creux</strong> : dim = taille du vocabulaire (133k zéros → <em>curse of dimensionality</em>).</li>
+              <li style="font-size: 12.5px;"><strong>Aucune sémantique</strong> : chaque mot = 1 axe indépendant → les synonymes sont <strong>orthogonaux</strong>.</li>
+            </ul>
+          </div>
+
+          <div class="card rose" style="padding: 12px 16px; flex: 1;">
+            <h3 style="font-size: 14.5px; margin-bottom: 5px;">Pourquoi les <span class="hl-rose">synonymes orthogonaux</span> posent problème ?</h3>
+            <div class="demo-box" style="margin-top: 2px; margin-bottom: 7px; padding: 5px 10px; font-size: 11.5px; text-align: center;">
+              cos(<code>"spy"</code>, <code>"agent"</code>) = <strong>0</strong> &nbsp;=&nbsp; cos(<code>"spy"</code>, <code>"banana"</code>)
+            </div>
+            <ul class="compact-ul" style="gap: 5px;">
+              <li style="font-size: 12.4px;"><strong>Recherche (<em>vocabulary mismatch</em>)</strong> : chercher <code>"agent"</code> rate un doc contenant <code>"spy"</code>.</li>
+              <li style="font-size: 12.4px;"><strong>Généralisation en apprentissage</strong> : poids indépendants → apprendre <code>"excellent"</code> (positif) ne transfère <em>rien</em> vers <code>"superb"</code>.</li>
+              <li style="font-size: 12.4px;"><strong>Données &amp; overfitting</strong> : il faut observer chaque synonyme en masse dans le train, et le modèle surapprend vite le bruit en haute dimension.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout purple" style="margin-top: 10px; padding: 10px 16px; font-size: 13px;">
+        <strong>Transition vers Word2Vec :</strong> avec des embeddings denses, deux synonymes sont proches (cos &approx; 1) → le modèle partage l'information sémantique et généralise mieux (<em>nuance : TF-IDF + modèle linéaire reste bon en classification simple avec beaucoup de données</em>).
+      </div>
+    </section>
+
+    <!-- SLIDE 4 : GRANDES IDÉES (3/4) — TF-IDF & COSINUS -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="badge blue">Partie 1 — Grandes idées importantes</span>
+        <span class="slide-num">4 / 9</span>
+      </div>
+      <h2>3. <span class="hl-blue">TF-IDF</span> &amp; <span class="hl-teal">Similarité cosinus</span> (moteur de recherche)</h2>
+
+      <div class="grid-2">
+        <div class="card blue">
+          <h3>Représentation <span class="hl-amber">creuse (sparse)</span></h3>
+          <ul>
+            <li>Pondère chaque mot par sa fréquence locale (<strong>TF</strong>) et sa rareté globale (<strong>IDF</strong>).</li>
+          </ul>
+          <div class="formula-box">
+            <span>TF-IDF(<em>t</em>, <em>d</em>) = TF(<em>t</em>, <em>d</em>) &times; log( <em>N</em> / DF(<em>t</em>) )</span>
+          </div>
+          <ul>
+            <li>Sur <code>wiki_movie_plots</code> : matrice <code>X</code> de forme <strong>(34 886 &times; 133 863)</strong> — immense et majoritairement remplie de zéros.</li>
+            <li>Stockée en format <em>sparse</em> (seuls les scores non nuls <code>.data</code> et colonnes <code>.indices</code> sont mémorisés).</li>
+          </ul>
+        </div>
+
+        <div class="card teal">
+          <h3>Moteur de recherche &amp; limites</h3>
+          <ul>
+            <li>On projette une requête dans l'espace TF-IDF et on classe les films par <span class="hl-teal">similarité cosinus</span> :</li>
+          </ul>
+          <div class="formula-box teal">
+            <span>cos(<strong>u</strong>, <strong>v</strong>) = (<strong>u</strong> &middot; <strong>v</strong>) / ( &Vert;<strong>u</strong>&Vert; &middot; &Vert;<strong>v</strong>&Vert; )</span>
+          </div>
+          <ul>
+            <li>Requête <code>"British spy"</code> :
+              <br />• sur <code>Plot</code> → <em>The Dirty Game</em>, <em>Assignment K</em>…
+              <br />• sur <code>Title</code> → <em>British Agent</em>, <em>Spy</em>, <em>British Intelligence</em>…
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout amber">
+        <strong>Limite clé du TF-IDF :</strong> approche purement <em>lexicale</em> (mots exacts) — résultats peu pertinents dès qu'il y a des synonymes, des reformulations ou du contexte implicite.
+      </div>
+    </section>
+
+    <!-- SLIDE 5 : GRANDES IDÉES (4/4) — WORD2VEC & ÉVALUATION -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="badge blue">Partie 1 — Grandes idées importantes</span>
+        <span class="slide-num">5 / 9</span>
+      </div>
+      <h2>4. <span class="hl-purple">Word2Vec</span>, effet du domaine &amp; évaluation humaine</h2>
+
+      <div class="grid-2">
+        <div class="card purple">
+          <h3>Vecteurs denses &amp; résultats par corpus</h3>
+          <!-- Mini SVG Sparse vs Dense -->
+          <svg viewBox="0 0 390 66" width="100%" style="display:block; background:#fff; border:1px solid #ede9fe; border-radius:10px; margin-bottom:10px;" role="img" aria-label="TF-IDF creux vers Word2Vec dense">
+            <rect x="8" y="10" width="155" height="46" rx="8" fill="#eff6ff" stroke="#bfdbfe"/>
+            <text x="85" y="29" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4ed8" font-family="-apple-system, sans-serif">TF-IDF (creux)</text>
+            <text x="85" y="45" text-anchor="middle" font-size="10" fill="#475569" font-family="Menlo, monospace">dim = 133 863 (lexical)</text>
+            <line x1="168" y1="33" x2="205" y2="33" stroke="#7c3aed" stroke-width="2"/>
+            <polygon points="205,28 214,33 205,38" fill="#7c3aed"/>
+            <rect x="218" y="10" width="164" height="46" rx="8" fill="#f5f3ff" stroke="#ddd6fe"/>
+            <text x="300" y="29" text-anchor="middle" font-size="11" font-weight="700" fill="#6d28d9" font-family="-apple-system, sans-serif">Word2Vec (dense)</text>
+            <text x="300" y="45" text-anchor="middle" font-size="10" fill="#475569" font-family="Menlo, monospace">dim = 100 (sémantique)</text>
+          </svg>
+
+          <table style="font-size: 12.5px;">
+            <thead>
+              <tr><th>Corpus (vocab)</th><th>Voisins de <code>"man"</code></th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Politique</strong> (5 166)</td><td><code>couple, off, enormous, san_antonio…</code> (bruité)</td></tr>
+              <tr><td><strong>Économie</strong> (21 708)</td><td><code>woman, father, lawyer, audience, candidate…</code></td></tr>
+              <tr><td><strong>Films</strong> (33 481)</td><td><code>woman, lady, person, boy, doctor, guy…</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card rose">
+          <h3>Visualisation 3D &amp; <span class="hl-rose">MTURK-771</span></h3>
+          <ul>
+            <li><strong>Projection 3D</strong> : export en <code>_embeddings.tsv</code> + <code>_metadata.tsv</code> vers <code>projector.tensorflow.org</code>.</li>
+            <li><strong>Évaluation humaine</strong> : comparaison de <code>model.wv.similarity(w1, w2)</code> avec les scores humains <code>MTURK-771</code> via la <span class="hl-rose">corrélation de Pearson</span> (<code>pearsonr</code>).</li>
+            <li><strong>Mots hors vocabulaire (OOV)</strong> : renvoyer <code>np.nan</code> et filtrer avec <code>.dropna()</code> avant le calcul.</li>
+            <li><strong>Constat clé</strong> : le corpus <strong>Films</strong> (le plus grand et le plus général) obtient la meilleure corrélation ; les corpus spécialisés ou petits introduisent des <strong>biais de domaine</strong>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6 : CE QU'ON A UTILISÉ -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="badge teal">Partie 2 — Ce qu'on a utilisé</span>
+        <span class="slide-num">6 / 9</span>
+      </div>
+      <h2>Les bibliothèques &amp; outils du Lab 2</h2>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 24%;">Catégorie</th>
+            <th style="width: 34%;">Bibliothèques / Outils</th>
+            <th>Rôle dans le Lab 2</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Data &amp; Système</strong></td>
+            <td><code>pandas</code>, <code>numpy</code>, <code>os</code>, <code>multiprocessing</code>, <code>tqdm</code></td>
+            <td>Lecture CSV (<code>latin-1</code>), gestion des <code>NaN</code>, tri Top-5 (<code>argsort</code>), parallélisation CPU (<code>cpu_count</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>NLP &amp; Embeddings</strong></td>
+            <td><code>nltk</code>, <code>gensim</code></td>
+            <td>Découpage phrases (<code>punkt</code>), <code>TweetTokenizer</code> / <code>Treebank</code>, collocations (<code>Phrases</code>/<code>Phraser</code>), <code>Word2Vec</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Vectorisation</strong></td>
+            <td><code>scikit-learn</code></td>
+            <td>Construction de la matrice creuse (<code>TfidfVectorizer</code>) et calcul de <code>cosine_similarity</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Évaluation &amp; Viz</strong></td>
+            <td><code>scipy.stats</code>, <code>seaborn</code>, <code>matplotlib</code>, <em>TF Projector</em></td>
+            <td>Corrélation de Pearson (<code>pearsonr</code>), <code>jointplot</code> et exploration 3D via fichiers <code>.tsv</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SLIDE 7 : FOCUS TECHNIQUES -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="badge purple">Partie 3 — Focus techniques</span>
+        <span class="slide-num">7 / 9</span>
+      </div>
+      <h2>3 distinctions clés à maîtriser</h2>
+
+      <div class="grid-3">
+        <div class="card purple">
+          <h3><code>Phrases</code> vs <code>Phraser</code></h3>
+          <ul class="compact-ul">
+            <li><strong><code>Phrases(sents, threshold)</code></strong> : compte tokens et paires consécutives ; reste modifiable mais lourd en RAM.</li>
+            <li><strong><code>Phraser(phrases)</code></strong> : version <strong>figée et optimisée</strong> (plus rapide, moins de mémoire), mais ne peut plus être ré-entraînée.</li>
+          </ul>
+        </div>
+
+        <div class="card blue">
+          <h3><code>fit_transform</code> vs <code>transform</code></h3>
+          <ul class="compact-ul">
+            <li><strong><code>fit_transform(corpus)</code></strong> : apprend le vocabulaire + poids IDF et vectorise le corpus.</li>
+            <li><strong><code>transform([query])</code></strong> : projette la requête dans le <strong>même</strong> espace vectoriel (ne jamais refaire <code>fit</code> sur la requête !).</li>
+          </ul>
+        </div>
+
+        <div class="card amber">
+          <h3>Lire une matrice creuse</h3>
+          <ul class="compact-ul">
+            <li><code>vectorizer.get_feature_names_out()</code> : liste ordonnée des mots (index = colonne).</li>
+            <li><code>vectorizer.vocabulary_</code> : dict <code>{mot: index}</code>.</li>
+            <li><code>X[i].indices</code> &amp; <code>X[i].data</code> : colonnes non nulles et scores TF-IDF du document <code>i</code>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <pre style="margin-top: 14px;"><span class="cm"># Top-5 des films les plus proches d'une requête TF-IDF :</span>
+query_vec = vectorizer.<span class="kw">transform</span>([<span class="st">'British spy'</span>])         <span class="cm"># même espace que X !</span>
+scores    = cosine_similarity(X, query_vec).flatten()
+top5_idx  = np.flip(np.argsort(scores)[-5:], 0)             <span class="cm"># tri décroissant des indices</span></pre>
+    </section>
+
+    <!-- SLIDE 8 : FONCTIONS PYTHON CLÉS -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="badge amber">Partie 3 — Fonctions Python</span>
+        <span class="slide-num">8 / 9</span>
+      </div>
+      <h2>Fonctions clés à retenir</h2>
+
+      <div class="grid-3">
+        <div class="card amber">
+          <h3>Pandas &amp; Nettoyage</h3>
+          <ul class="compact-ul">
+            <li><code>pd.read_csv(..., encoding='latin-1')</code></li>
+            <li><code>df.isna().sum()</code>, <code>.dropna()</code></li>
+            <li><code>pd.set_option('display.max_columns', None)</code></li>
+            <li><code>map(lambda x: ..., tokens)</code></li>
+            <li><code>filter(lambda x: ..., tokens)</code></li>
+            <li><code>sent_detector.tokenize(text)</code></li>
+            <li><code>TweetTokenizer().tokenize(s)</code></li>
+          </ul>
+        </div>
+
+        <div class="card amber">
+          <h3>TF-IDF &amp; NumPy</h3>
+          <ul class="compact-ul">
+            <li><code>TfidfVectorizer()</code></li>
+            <li><code>.fit_transform(docs)</code> / <code>.transform([q])</code></li>
+            <li><code>.get_feature_names_out()</code>, <code>.vocabulary_</code></li>
+            <li><code>X[i].indices</code>, <code>X[i].data</code></li>
+            <li><code>cosine_similarity(X, query_vec)</code></li>
+            <li><code>results.argmax()</code> : meilleur match</li>
+            <li><code>np.argsort(r.flatten())[-5:]</code> + <code>np.flip()</code></li>
+          </ul>
+        </div>
+
+        <div class="card amber">
+          <h3>Word2Vec &amp; Évaluation</h3>
+          <ul class="compact-ul">
+            <li><code>Phrases(sents, threshold=...)</code> → <code>Phraser()</code></li>
+            <li><code>Word2Vec(corpus, vector_size=100, window=5, min_count=3, workers=cpu, epochs=10)</code></li>
+            <li><code>model.wv.most_similar(w, topn=10)</code></li>
+            <li><code>model.wv.similarity(x, y)</code></li>
+            <li><code>if x in model.wv</code> (gérer les OOV → <code>np.nan</code>)</li>
+            <li><code>pearsonr(x, y)</code>, <code>sns.jointplot(...)</code></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 9 : SYNTHÈSE -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="badge purple">Synthèse — Antisèche Lab 2</span>
+        <span class="slide-num">9 / 9</span>
+      </div>
+      <h2>À retenir en un coup d'œil</h2>
+
+      <div class="grid-3" style="flex: 0;">
+        <div class="card blue">
+          <h3>Grandes idées</h3>
+          <ul>
+            <li>Adapter nettoyage &amp; tokeniser au corpus.</li>
+            <li><span class="hl-amber">BoW</span> / <span class="hl-blue">TF-IDF</span> = creux &amp; lexical (limité sur le sens).</li>
+            <li><span class="hl-purple">Word2Vec</span> = dense &amp; sémantique.</li>
+            <li>Taille et domaine du corpus créent des biais.</li>
+          </ul>
+        </div>
+        <div class="card teal">
+          <h3>Ce qu'on a utilisé</h3>
+          <ul>
+            <li><strong>NLP</strong> : <code>nltk</code>, <code>gensim</code> (<code>Phraser</code>, <code>Word2Vec</code>).</li>
+            <li><strong>ML</strong> : <code>scikit-learn</code> (<code>TfidfVectorizer</code>).</li>
+            <li><strong>Éval / Viz</strong> : <code>pearsonr</code>, <code>seaborn</code>, <em>TF Projector</em>.</li>
+          </ul>
+        </div>
+        <div class="card amber">
+          <h3>Fonctions réflexes</h3>
+          <ul>
+            <li><code>Phrases</code> → <code>Phraser</code> (collocations).</li>
+            <li><code>fit_transform</code> (corpus) vs <code>transform</code> (requête).</li>
+            <li><code>wv.most_similar()</code>, <code>wv.similarity()</code>, <code>pearsonr()</code>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div style="margin-top: 20px;">
+        <h3>Pipeline type du Lab 2</h3>
+        <div class="pipeline">
+          <div class="step-box"><strong>1. Texte brut</strong>CSV &amp; <code>dropna()</code></div>
+          <div class="arrow">→</div>
+          <div class="step-box"><strong>2. Sentence tok.</strong><code>punkt</code> (délimiteur)</div>
+          <div class="arrow">→</div>
+          <div class="step-box"><strong>3. Word tok.</strong><code>Tweet</code> / <code>Treebank</code></div>
+          <div class="arrow">→</div>
+          <div class="step-box"><strong>4. Nettoyer &amp; Phraser</strong>URL, HTML, <code>#</code>, collocations</div>
+          <div class="arrow">→</div>
+          <div class="step-box"><strong>5. Vectoriser</strong>BoW / TF-IDF vs Word2Vec</div>
+          <div class="arrow">→</div>
+          <div class="step-box"><strong>6. Évaluer</strong>3D <code>.tsv</code>, <code>MTURK</code>, <code>pearsonr</code></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <nav class="controls" aria-label="Navigation des slides">
+    <span class="hint">← / → pour naviguer • Cmd+P pour exporter en PDF</span>
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progress"></div>
+    </div>
+    <div class="nav-btns">
+      <button id="prevBtn" type="button">← Précédent</button>
+      <button id="nextBtn" type="button">Suivant →</button>
+    </div>
+  </nav>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const progress = document.getElementById('progress');
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, i) => s.classList.toggle('active', i === current));
+      prevBtn.disabled = current === 0;
+      nextBtn.disabled = current === slides.length - 1;
+      progress.style.width = `${((current + 1) / slides.length) * 100}%`;
+    }
+
+    function go(delta) {
+      const next = Math.max(0, Math.min(slides.length - 1, current + delta));
+      if (next !== current) {
+        current = next;
+        render();
+      }
+    }
+
+    prevBtn.addEventListener('click', () => go(-1));
+    nextBtn.addEventListener('click', () => go(1));
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+        e.preventDefault();
+        go(1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        go(-1);
+      } else if (e.key === 'Home') {
+        current = 0;
+        render();
+      } else if (e.key === 'End') {
+        current = slides.length - 1;
+        render();
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
