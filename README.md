@@ -23,5 +23,6 @@ To go further on NLP/LLMs, or to have different points of view:
 - The book *Speech and Language Processing* from Dan Jurafsky and James H. Martin [link](https://web.stanford.edu/~jurafsky/slp3/)
 
 ### Visual explanations
+- Embedding projector (cf TP 2) [link](https://projector.tensorflow.org/) 
 - Transformer Explainer [link](https://poloclub.github.io/transformer-explainer/)
 - What is Temperature in NLP ? [link](https://blog.lukesalamone.com/posts/what-is-temperature/)
